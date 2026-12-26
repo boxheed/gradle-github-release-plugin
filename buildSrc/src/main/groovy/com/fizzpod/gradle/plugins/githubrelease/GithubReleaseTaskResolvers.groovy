@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 package com.fizzpod.gradle.plugins.githubrelease
 
-import org.gradle.api.Project
+import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 
 public class GithubReleaseTaskResolvers {
@@ -79,8 +79,15 @@ public class GithubReleaseTaskResolvers {
     }
 
     public static def assets(def context, def extension) {
-        context.assets = context.project.files()
-        context.assets.setFrom(extension.releaseAssets.call())
+        if (extension.releaseAssets instanceof FileCollection) {
+            context.assets = extension.releaseAssets
+        } else {
+            context.assets = context.project.files()
+            def resolved = resolve(extension.releaseAssets)
+            if (resolved != null) {
+                context.assets.setFrom(resolved)
+            }
+        }
         return context
     }
 
@@ -101,17 +108,17 @@ public class GithubReleaseTaskResolvers {
     }
 
     public static def allowUploadToExisting(def context, def extension) {
-        context.allowUploadToExisting = extension.allowUploadToExisting
+        context.allowUploadToExisting = resolve(extension.allowUploadToExisting)
         return context
     }
 
     public static def overwrite(def context, def extension) {
-        context.overwrite = extension.overwrite
+        context.overwrite = resolve(extension.overwrite)
         return context
     }
 
     public static def dryRun(def context, def extension) {
-        context.dryRun = extension.dryRun
+        context.dryRun = resolve(extension.dryRun)
         return context
     }
 
@@ -128,7 +135,13 @@ public class GithubReleaseTaskResolvers {
     public static def resolve(def value) {
         def v = value
         if (value instanceof Provider) {
-            v = { value.get() }
+            v = {
+                try {
+                    return value.getOrNull()
+                } catch (UnsupportedOperationException e) {
+                    return value.get()
+                }
+            }
         } else if (!(value instanceof Closure)) {
             v = { value }
         }

@@ -50,7 +50,7 @@ githubRelease {
 * token (required): Your GitHub personal access token with repo and write:packages scopes.
 * authorization (optional): An alias to `token`. If `token` is specified then that overrides the `authorization` value
 * login (optional): Username of the for the login to use for authentication that requires a user
-* client (optional): Closure to configure the underlying `okhttp3.OkHttpClient.Builder` used for HTTP requests. Receives the builder instance as its first parameter.
+* client (optional): Closure to configure the underlying `okhttp3.OkHttpClient.Builder` used for HTTP requests. Receives the builder instance as its first parameter. When configured through the `githubRelease` extension, the closure is dehydrated (`owner`, `delegate`, and `thisObject` are cleared) for Gradle Configuration Cache compatibility, so it should only use its `OkHttpClient.Builder` parameter (and plain serializable local variables) and must not call build-script helper methods or reference `project` properties.
 * headers (optional): Map of custom HTTP headers (e.g. `[ 'Header-Name': 'value' ]`) to include in all API calls.
 * repo (optional): Your GitHub repository in the format username/repository. Automatically detected from the remote URL.
 * owner (optional): Github repository owner. Automatically detected from the remote URL.
@@ -111,6 +111,15 @@ Once you've configured the plugin, you can create a GitHub release by running th
 ```
 
 This task will use the configuration provided in your build.gradle file to create a release on GitHub.
+
+## Gradle Configuration Cache & Build Cache
+
+The `githubRelease` task is compatible with the Gradle Configuration Cache (`--configuration-cache`) and is annotated with `@UntrackedTask` so it is never skipped by the Build Cache (`--build-cache`).
+
+When using the `client` option with the Configuration Cache:
+
+- **Via the `githubRelease` extension** (`githubRelease { client = { builder -> ... } }`): the closure is automatically dehydrated (`owner`, `delegate`, and `thisObject` are set to `null`). Only reference the `OkHttpClient.Builder` parameter and plain serializable local variables inside the closure; do not reference `project` properties or build-script helper methods.
+- **Via direct task configuration** (`tasks.named('githubRelease') { client.set({ ... }) }`): setting `client` directly on the task bypasses extension dehydration. If you enable the Configuration Cache, ensure the closure does not capture `Project` or build-script references (for example, by calling `.dehydrate()` on the closure).
 
 ## License
 
