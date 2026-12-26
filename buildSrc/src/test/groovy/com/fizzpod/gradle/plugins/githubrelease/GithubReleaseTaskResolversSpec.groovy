@@ -233,6 +233,38 @@ class GithubReleaseTaskResolversSpec extends Specification {
         context.assets.files.contains(dummyFile)
     }
 
+    def "assets resolver uses FileCollection directly without project"() {
+        given:
+        Project project = ProjectBuilder.builder().build()
+        def dummyFile = new File(project.projectDir, "direct.txt")
+        def fc = project.files(dummyFile)
+        def config = [releaseAssets: fc]
+        def context = [:]
+
+        when:
+        GithubReleaseTaskResolvers.assets(context, config)
+
+        then:
+        context.assets.is(fc)
+        context.assets.files.contains(dummyFile)
+    }
+
+    def "assets resolver handles null and plain list releaseAssets"() {
+        given:
+        Project project = ProjectBuilder.builder().build()
+        def dummyFile = new File(project.projectDir, "plain.txt")
+        def nullContext = [project: project]
+        def listContext = [project: project]
+
+        when:
+        GithubReleaseTaskResolvers.assets(nullContext, [releaseAssets: null])
+        GithubReleaseTaskResolvers.assets(listContext, [releaseAssets: [dummyFile]])
+
+        then:
+        nullContext.assets.files.isEmpty()
+        listContext.assets.files.contains(dummyFile)
+    }
+
     def "release resolver retrieves release by tag name"() {
         given:
         server.enqueue(new MockResponse.Builder()
@@ -312,12 +344,17 @@ class GithubReleaseTaskResolversSpec extends Specification {
 
     def "resolve helper wraps closure and provider correctly"() {
         given:
+        Project project = ProjectBuilder.builder().build()
         def providerMock = [get: { "provider-value" }] as org.gradle.api.provider.Provider
+        def presentProvider = project.providers.provider { "gradle-provider-value" }
+        def absentProvider = project.providers.provider { null }
         def closureVal = { "closure-value" }
         def plainVal = "plain-value"
 
         expect:
         GithubReleaseTaskResolvers.resolve(providerMock) == "provider-value"
+        GithubReleaseTaskResolvers.resolve(presentProvider) == "gradle-provider-value"
+        GithubReleaseTaskResolvers.resolve(absentProvider) == null
         GithubReleaseTaskResolvers.resolve(closureVal) == "closure-value"
         GithubReleaseTaskResolvers.resolve(plainVal) == "plain-value"
     }

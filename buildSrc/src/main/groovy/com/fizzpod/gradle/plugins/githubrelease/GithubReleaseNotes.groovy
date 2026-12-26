@@ -4,7 +4,6 @@ package com.fizzpod.gradle.plugins.githubrelease
 
 import groovy.json.*
 import okhttp3.*
-import org.gradle.api.Project
 
 public class GithubReleaseNotes {
     
